@@ -25,6 +25,7 @@ GarrettMakesItLLC/ci	infra	none	-
 GarrettMakesItLLC/dotfiles	infra	none	-
 GarrettMakesItLLC/.github	infra	none	-
 GarrettMakesItLLC/platform	infra	npm	-
+GarrettMakesItLLC/content-studio	infra	npm	-
 
 # Retained for reference, not active work.
 GarrettMakesItLLC/ReptIdle	archive	none	-
