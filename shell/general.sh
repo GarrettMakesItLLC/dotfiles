@@ -21,10 +21,8 @@ alias ws='cd "$WORKSPACE"'
 # repent — reload the current shell's config (aliases, PATH, everything).
 alias repent='. "$HOME/.bashrc"'
 
-# claude — clear the scrollback before every launch. Safe to self-reference:
-# bash skips re-expanding an alias name within its own replacement, so the
-# second `claude` here invokes the real command, not this alias again.
-alias claude='clear && claude'
+# claude — defined in shell/sync.sh: syncs dotclaude first, then clears the
+# scrollback and launches.
 
 # addAlias — open the everyday-shortcuts file (this one) to add or edit one.
 # Run `repent` after saving to pick it up in the current shell.
@@ -129,13 +127,18 @@ dfbootstrap() {
   bash "$HOME/dotfiles/bootstrap/device.sh" "$@"
 }
 
-# dfAll [-b <branch>] [device.sh args] — pull dotfiles + dotclaude (main unless
-# -b), then run the full machine bootstrap (which runs dotclaude's full
-# bootstrap.sh). One command to bring a machine current.
+# dfAll [-b <branch>] [device.sh args] — the full run, nothing skipped: pull
+# dotfiles + dotclaude (main unless -b), the full machine bootstrap (toolchain,
+# fleet clone + sweep, dependency installs, dotclaude's bootstrap.sh), then
+# dot-sync.sh --fix --build-mcp --kb for link drift, the github MCP build, the
+# npm policy, the Obsidian vault and the machine-needs report. The shell also
+# runs the light version of this automatically (shell/sync.sh); dfAll is the
+# manual one, and the only one that installs dependencies.
 dfAll() {
   _sync_branch_arg "$@" || return
   local branch="$SYNC_BRANCH" rest=("${SYNC_REST[@]}")
-  dfsync -b "$branch" && dfbootstrap "${rest[@]}"
+  dfsync -b "$branch" && dfbootstrap "${rest[@]}" || return
+  bash "$HOME/dotclaude/bin/dot-sync.sh" --no-repos --fix --build-mcp --kb
 }
 
 # --- safety ---------------------------------------------------------------
