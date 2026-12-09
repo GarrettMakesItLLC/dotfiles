@@ -107,7 +107,7 @@ done
 export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 if [ ! -s "$NVM_DIR/nvm.sh" ]; then
   work "installing nvm"
-  curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash >/dev/null 2>&1 \
+  curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash >/dev/null 2>&1 \
     && ok "nvm installed" || bad "nvm install failed — see https://github.com/nvm-sh/nvm"
 fi
 # shellcheck disable=SC1091

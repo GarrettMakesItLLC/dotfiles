@@ -2,12 +2,37 @@
 # Node toolchain PATH.
 # Sourced by shell/index.sh — not meant to be run directly.
 
-# nvm, if present. Lazy would be nicer for shell startup, but several repos'
-# tooling shells out to `node` non-interactively and needs it resolvable.
+# nvm, loaded lazily. Sourcing nvm.sh costs ~0.4 s of every shell start, so the
+# default node's bin directory goes on PATH directly (non-interactive tooling that
+# shells out to `node` still resolves it) and `nvm` itself loads on first use.
 export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 if [ -s "$NVM_DIR/nvm.sh" ]; then
-  # shellcheck disable=SC1091
-  . "$NVM_DIR/nvm.sh"
+  _nvm_default="$(cat "$NVM_DIR/alias/default" 2>/dev/null)"
+  _nvm_bin=""
+  if [ -n "$_nvm_default" ]; then
+    # Highest installed version matching the alias ("24" -> v24.x.y; "v24.1.0" exact).
+    for _nvm_dir in "$NVM_DIR/versions/node/v${_nvm_default#v}"*/bin; do
+      [ -x "$_nvm_dir/node" ] && _nvm_bin="$_nvm_dir"
+    done
+  fi
+  if [ -n "$_nvm_bin" ]; then
+    case ":$PATH:" in
+      *":$_nvm_bin:"*) : ;;
+      *) PATH="$_nvm_bin:$PATH" ;;
+    esac
+    export PATH
+    nvm() {
+      unset -f nvm
+      # shellcheck disable=SC1091
+      . "$NVM_DIR/nvm.sh"
+      nvm "$@"
+    }
+  else
+    # No resolvable default alias: fall back to the eager load.
+    # shellcheck disable=SC1091
+    . "$NVM_DIR/nvm.sh"
+  fi
+  unset _nvm_default _nvm_bin _nvm_dir
 fi
 
 # Put npm's global bin on PATH.
