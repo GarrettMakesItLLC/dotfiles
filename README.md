@@ -83,6 +83,13 @@ gclean        delete branches whose upstream is gone (prompts first)
 repo <name>   cd to a repo, case-insensitive ws      cd to the workspace
 ```
 
+Staying current is automatic. `shell/sync.sh` runs dotclaude's `dot-sync-auto.sh`: the heavy part
+(fleet sweep, link drift, MCP build, Obsidian vault) detaches on shell open at most every six
+hours, and `claude` fast-forwards both dot repos first (hourly) so a session starts on current
+config. Neither runs inside Claude Code, and `DOT_SYNC_AUTO_OFF=1` turns both off. `dfAll` is the
+full manual run and the only one that installs dependencies; `dcsync`, `dfsync`, `dcbootstrap` and
+`dfbootstrap` are its parts.
+
 `main` and `dev` switch **and pull**, because almost every switch to an integration branch is
 followed by one, and forgetting it is how you branch off a stale base.
 
