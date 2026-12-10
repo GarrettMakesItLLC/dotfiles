@@ -37,7 +37,8 @@ bash bootstrap/device.sh --only <repo>    # one repo
 bash bootstrap/device.sh --all            # include archived repos
 ```
 
-Exit status is non-zero when something blocking is missing, so it can gate a larger script.
+Exit status is non-zero when something blocking is missing, so it can gate a larger script. A checkout
+under the workspace root or `Tools/` that `repos.tsv` does not name is blocking.
 
 ### Shell and git config only
 
@@ -46,7 +47,8 @@ Exit status is non-zero when something blocking is missing, so it can gate a lar
 ```
 
 Appends one source line to `~/.bashrc` and an `include.path` to `~/.gitconfig`, so a `git pull` here
-updates every machine with no re-install.
+updates every machine with no re-install. It also comments out the eager `nvm.sh` load that nvm's
+installer puts in `~/.bashrc`; `shell/node.sh` loads nvm on first use.
 
 ## Layout
 

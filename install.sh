@@ -19,6 +19,18 @@ else
   echo "shell: appended to ~/.bashrc"
 fi
 
+# nvm's installer appends an eager `. nvm.sh` to ~/.bashrc, which costs every
+# shell start what shell/node.sh's lazy load saves. Comment that one line out.
+# Written back with cat so a symlinked ~/.bashrc stays a symlink.
+eager='^\[ -s "\$NVM_DIR/nvm\.sh" \] && .*# This loads nvm$'
+if grep -q "$eager" "$HOME/.bashrc"; then
+  tmp="$(mktemp)"
+  sed "s|$eager|# disabled, shell/node.sh loads nvm: &|" "$HOME/.bashrc" >"$tmp"
+  cat "$tmp" >"$HOME/.bashrc"
+  rm -f "$tmp"
+  echo "shell: disabled the eager nvm load in ~/.bashrc"
+fi
+
 # --- git -----------------------------------------------------------------
 
 # `include.path` rather than copying: a pull updates config with no re-install,

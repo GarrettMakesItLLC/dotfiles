@@ -5,7 +5,9 @@
 #   owner/repo  full slug. Most live under GarrettMakesItLLC, but not all — the
 #               marketing site is under the GarrettMakesIt org, and assuming one
 #               owner is how device.sh silently fails to clone it.
-#   role        product | infra | archive — `archive` is cloned only with --all.
+#   role        product | infra | archive | retired — `archive` is cloned only
+#               with --all; `retired` is never cloned, and only tells device.sh
+#               that a checkout already on disk is a known one.
 #               Also the clone location: `product` is the daily-work fleet and
 #               stays flat at $WORKSPACE/<name>; `infra` and `archive` group
 #               under $WORKSPACE/Tools/<name> so the root isn't cluttered with
@@ -29,3 +31,7 @@ GarrettMakesItLLC/content-studio	infra	npm	-
 
 # Retained for reference, not active work.
 GarrettMakesItLLC/ReptIdle	archive	none	-
+
+# Shelved.
+GarrettMakesItLLC/NetWorthy	retired	none	-
+GarrettMakesItLLC/SideQuest	retired	none	-
