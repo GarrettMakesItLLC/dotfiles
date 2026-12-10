@@ -10,10 +10,12 @@ if [ -s "$NVM_DIR/nvm.sh" ]; then
   _nvm_default="$(cat "$NVM_DIR/alias/default" 2>/dev/null)"
   _nvm_bin=""
   if [ -n "$_nvm_default" ]; then
-    # Highest installed version matching the alias ("24" -> v24.x.y; "v24.1.0" exact).
-    for _nvm_dir in "$NVM_DIR/versions/node/v${_nvm_default#v}"*/bin; do
-      [ -x "$_nvm_dir/node" ] && _nvm_bin="$_nvm_dir"
-    done
+    # Highest installed version matching the alias ("24" -> v24.x.y; "v24.1.0"
+    # exact). Version sort, because a glob puts v24.9.0 after v24.18.0.
+    _nvm_want="$NVM_DIR/versions/node/v${_nvm_default#v}"
+    _nvm_bin="$(for _nvm_dir in "$_nvm_want"/bin "$_nvm_want".*/bin; do
+      if [ -x "$_nvm_dir/node" ]; then printf '%s\n' "$_nvm_dir"; fi
+    done | sort -V | tail -n 1)"
   fi
   if [ -n "$_nvm_bin" ]; then
     case ":$PATH:" in
@@ -32,7 +34,7 @@ if [ -s "$NVM_DIR/nvm.sh" ]; then
     # shellcheck disable=SC1091
     . "$NVM_DIR/nvm.sh"
   fi
-  unset _nvm_default _nvm_bin _nvm_dir
+  unset _nvm_default _nvm_bin _nvm_want _nvm_dir
 fi
 
 # Put npm's global bin on PATH.

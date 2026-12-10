@@ -82,6 +82,36 @@ resolve_repo_dir() {
   fi
 }
 
+# Keep a floating major tag (`v1`) updatable. A release moves it, and fetch
+# refuses to move an existing tag ("would clobber existing tag", exit 1) unless a
+# refspec forces it. A glob, so a tag deleted upstream never fails the fetch.
+track_floating_tags() {
+  local dir="$1" spec='+refs/tags/v*:refs/tags/v*'
+  [ -d "$dir/.git" ] || return 0
+  git -C "$dir" config remote.origin.url >/dev/null || return 0
+  git -C "$dir" for-each-ref --format='%(refname:strip=2)' refs/tags \
+    | grep -E '^v[0-9]+$' >/dev/null || return 0
+  git -C "$dir" config --get-all remote.origin.fetch | grep -xF -- "$spec" >/dev/null \
+    || git -C "$dir" config --add remote.origin.fetch "$spec"
+}
+
+# Echo every checkout under the workspace root (and Tools/) that the manifest
+# does not name. Linked worktrees (`.git` is a file) belong to a listed repo.
+unlisted_repo_dirs() {
+  local dir slug rest listed=' dotclaude '
+  while IFS=$'\t' read -r slug rest; do
+    case "${slug:-}" in ''|\#*) continue ;; esac
+    listed+="${slug##*/} "
+  done < "$MANIFEST"
+  for dir in "$WORKSPACE"/* "$WORKSPACE"/Tools/*; do
+    [ -d "$dir/.git" ] || continue
+    case "$listed" in
+      *" ${dir##*/} "*) : ;;
+      *) echo "$dir" ;;
+    esac
+  done
+}
+
 # Test harness hook: source this file with DEVICE_SH_TEST_SOURCE=1 to get the
 # functions above (ok/bad/resolve_repo_dir/…) without running the real
 # toolchain install, repo clones or dependency setup below.
@@ -107,7 +137,9 @@ done
 export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 if [ ! -s "$NVM_DIR/nvm.sh" ]; then
   work "installing nvm"
-  curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash >/dev/null 2>&1 \
+  # PROFILE=/dev/null: the installer otherwise appends an eager `. nvm.sh` to
+  # ~/.bashrc, and shell/node.sh already loads nvm.
+  curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | PROFILE=/dev/null bash >/dev/null 2>&1 \
     && ok "nvm installed" || bad "nvm install failed — see https://github.com/nvm-sh/nvm"
 fi
 # shellcheck disable=SC1091
@@ -231,6 +263,15 @@ if [ ! -f "$MANIFEST" ]; then
   exit 1
 fi
 
+# Before any fetch, in every checkout of a fleet repo, including a duplicate one.
+while IFS=$'\t' read -r slug role pm boot; do
+  case "${slug:-}" in ''|\#*) continue ;; esac
+  name="${slug##*/}"
+  [ -n "$ONLY" ] && [ "$ONLY" != "$name" ] && [ "$ONLY" != "$slug" ] && continue
+  track_floating_tags "$WORKSPACE/$name"
+  track_floating_tags "$WORKSPACE/Tools/$name"
+done < "$MANIFEST"
+
 # Warm every existing checkout's remote refs in parallel before anything walks
 # the fleet one repo at a time. Fetch only updates remote-tracking refs, so it is
 # safe under any checkout state; the repo sweep's own fetches then find nothing
@@ -241,6 +282,7 @@ prefetch_fleet() {
     case "${slug:-}" in ''|\#*) continue ;; esac
     name="${slug##*/}"
     [ -n "$ONLY" ] && [ "$ONLY" != "$name" ] && [ "$ONLY" != "$slug" ] && continue
+    [ "$role" = retired ] && continue
     [ "$role" = archive ] && [ "$INCLUDE_ARCHIVES" -eq 0 ] && continue
     dir="$(resolve_repo_dir "$role" "$name" 2>/dev/null)" || continue
     [ -d "$dir/.git" ] && printf '%s\0' "$dir"
@@ -256,6 +298,7 @@ while IFS=$'\t' read -r slug role pm boot; do
   # The local directory is named after the repo alone.
   name="${slug##*/}"
   [ -n "$ONLY" ] && [ "$ONLY" != "$name" ] && [ "$ONLY" != "$slug" ] && continue
+  [ "$role" = retired ] && continue
   [ "$role" = archive ] && [ "$INCLUDE_ARCHIVES" -eq 0 ] && { skip "$name (archive)"; continue; }
 
   # `product` repos are the daily-work fleet and stay flat at the workspace root;
@@ -277,7 +320,7 @@ while IFS=$'\t' read -r slug role pm boot; do
     mkdir -p "$(dirname "$dir")"
     work "cloning $slug"
     git clone -q "git@github.com:$slug.git" "$dir" \
-      && { ok "$name cloned"; cloned=1; } || { bad "$slug clone failed"; continue; }
+      && { ok "$name cloned"; cloned=1; track_floating_tags "$dir"; } || { bad "$slug clone failed"; continue; }
   fi
 
   # Put a FRESHLY CLONED checkout on its default branch. An existing one is
@@ -370,6 +413,15 @@ else
   WORKSPACE="$WORKSPACE" bash "$SWEEP" "${sweep_args[@]+"${sweep_args[@]}"}" 2>&1 | sed 's/^/  /'
 fi
 
+# A checkout nobody listed is one no machine will ever clone or sweep on purpose.
+if [ -z "$ONLY" ]; then
+  while IFS= read -r dir; do
+    [ -n "$dir" ] || continue
+    bad "$dir is not in the manifest"
+    MISSING+=("list $dir in $MANIFEST (role \`retired\` if it is no longer worked on), or remove it")
+  done < <(unlisted_repo_dirs)
+fi
+
 # --------------------------------------------------------------------------
 # 6. What still needs a human
 # --------------------------------------------------------------------------
@@ -383,7 +435,7 @@ if [ ${#NOTES[@]} -gt 0 ]; then
 fi
 
 if [ ${#MISSING[@]} -gt 0 ]; then
-  echo "  Blocking — install or authenticate these, then re-run:"
+  echo "  Blocking — resolve these, then re-run:"
   for m in "${MISSING[@]}"; do echo "    - $m"; done
   echo
 fi
