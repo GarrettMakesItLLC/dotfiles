@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "logDir": ".ci-replica",
+  "env": { "CI": "true" },
+  "unset": ["BASH_ENV"],
+  "jobs": [
+    {
+      "name": "shell",
+      "$mirrors": "ci.yml `shell`, steps run from the workflow file",
+      "budgetSeconds": 300,
+      "commands": ["~/.claude/bin/run-workflow-job.py .github/workflows/ci.yml shell"]
+    },
+    {
+      "name": "ci-success",
+      "local": false,
+      "commands": [],
+      "localReason": "The CI Success aggregate only reads the other jobs' results; the replica's table and verdict.json are that aggregate here."
+    }
+  ]
+}
