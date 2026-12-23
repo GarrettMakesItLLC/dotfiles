@@ -1,7 +1,5 @@
 # CLAUDE.md
 
-**Autonomy: autonomous-merge.** Merge to `main` on green CI (shellcheck is the gate). Force-push to `main` is off-limits.
-
 Shell, git, and machine-bootstrap config, shared across machines. Sibling to `dotclaude`, which does
 the same for the agent surface — a change to how Claude works does not belong here, and a shell alias
 does not belong there.
@@ -34,7 +32,8 @@ repo to the fleet means one line in `repos.tsv`, never a change to `device.sh`.
 ## Commands
 
 ```bash
-shellcheck -S warning bootstrap/device.sh install.sh shell/*.sh   # the gate
+shellcheck -S warning bootstrap/device.sh bootstrap/*.test.sh install.sh shell/*.sh   # the gate
+bash bootstrap/<name>.test.sh                                     # one self-test; CI runs every *.test.sh
 bash bootstrap/device.sh --no-install --only <repo>               # safe smoke test
 bash -n <file>                                                    # syntax only
 ```
